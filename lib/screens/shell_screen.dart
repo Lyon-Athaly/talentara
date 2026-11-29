@@ -214,99 +214,159 @@ class _ShellScreenState extends State<ShellScreen> {
     ),
   );
 
-  void _profile(AppState state) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (sheetContext) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Workspace HR',
-              style: Theme.of(context).textTheme.headlineSmall,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'HR Administrator\n${state.user?.email ?? ''}',
-              style: TextStyle(color: AppColors.muted),
-            ),
-            const SizedBox(height: 20),
-            Panel(
-              color: AppColors.mint,
-              child: Text(
-                state.isDemo
-                    ? 'Mode demo: perubahan hanya disimpan selama sesi aplikasi.'
-                    : 'Workspace pribadi akun HR. Perubahan disimpan ke Cloud Firestore. ${state.fromCache ? 'Saat ini menampilkan cache.' : 'Data telah diterima dari server.'}',
-              ),
-            ),
-            const SizedBox(height: 16),
-            if (!state.isDemo)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.cloud_done_outlined),
-                title: const Text('Periksa koneksi database'),
-                subtitle: const Text('Memeriksa akses langsung ke server.'),
-                onTap: () async {
-                  try {
-                    await state.verifyConnection();
-                    if (sheetContext.mounted)
-                      toast(
-                        sheetContext,
-                        'Koneksi server dan akses baca berhasil.',
-                      );
-                  } catch (e) {
-                    if (sheetContext.mounted) toast(sheetContext, e.toString());
-                  }
-                },
-              ),
-            if (state.isDemo)
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.restart_alt),
-                title: const Text('Reset data demo'),
-                subtitle: const Text(
-                  'Menghapus perubahan sesi ini dan mengembalikan contoh.',
+  void _profile(AppState state) {
+    var checkingConnection = false;
+    String? connectionResult;
+    var connectionSucceeded = false;
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Workspace HR',
+                  style: Theme.of(context).textTheme.headlineSmall,
                 ),
-                onTap: () async {
-                  if (!await confirm(
-                    sheetContext,
-                    'Reset data demo?',
-                    'Semua karyawan, penilaian, dan pelatihan yang Anda tambahkan akan dihapus.',
-                    action: 'Reset',
-                  )) {
-                    return;
-                  }
-                  try {
-                    await state.resetDemo();
-                    if (sheetContext.mounted && mounted) {
-                      Navigator.pop(sheetContext);
-                      toast(context, 'Data demo dikembalikan.');
+                const SizedBox(height: 8),
+                Text(
+                  'HR Administrator\n${state.user?.email ?? ''}',
+                  style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 20),
+                Panel(
+                  color: AppColors.mint,
+                  child: Text(
+                    state.isDemo
+                        ? 'Mode demo: perubahan hanya disimpan selama sesi aplikasi.'
+                        : 'Workspace pribadi akun HR. Perubahan disimpan ke Cloud Firestore. ${state.fromCache ? 'Saat ini menampilkan cache.' : 'Data telah diterima dari server.'}',
+                  ),
+                ),
+                const SizedBox(height: 16),
+                if (!state.isDemo) ...[
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    enabled: !checkingConnection,
+                    leading: checkingConnection
+                        ? const SizedBox.square(
+                            dimension: 24,
+                            child: CircularProgressIndicator(strokeWidth: 2.5),
+                          )
+                        : const Icon(Icons.cloud_done_outlined),
+                    title: Text(
+                      checkingConnection
+                          ? 'Sedang memeriksa koneksi…'
+                          : 'Periksa koneksi database',
+                    ),
+                    subtitle: Text(
+                      checkingConnection
+                          ? 'Menunggu respons langsung dari Firestore.'
+                          : 'Memeriksa akses langsung ke server.',
+                    ),
+                    onTap: checkingConnection
+                        ? null
+                        : () async {
+                            setSheetState(() {
+                              checkingConnection = true;
+                              connectionResult = null;
+                            });
+                            try {
+                              await state.verifyConnection();
+                              if (sheetContext.mounted) {
+                                setSheetState(() {
+                                  checkingConnection = false;
+                                  connectionSucceeded = true;
+                                  connectionResult =
+                                      'Koneksi server dan akses baca berhasil.';
+                                });
+                              }
+                            } catch (error) {
+                              if (sheetContext.mounted) {
+                                setSheetState(() {
+                                  checkingConnection = false;
+                                  connectionSucceeded = false;
+                                  connectionResult = error.toString();
+                                });
+                              }
+                            }
+                          },
+                  ),
+                  if (connectionResult != null)
+                    Panel(
+                      color: connectionSucceeded
+                          ? AppColors.mint
+                          : const Color(0xFFFFF4E8),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            connectionSucceeded
+                                ? Icons.check_circle_outline
+                                : Icons.error_outline,
+                            color: connectionSucceeded
+                                ? AppColors.teal
+                                : AppColors.orange,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text(connectionResult!)),
+                        ],
+                      ),
+                    ),
+                ],
+                if (state.isDemo)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.restart_alt),
+                    title: const Text('Reset data demo'),
+                    subtitle: const Text(
+                      'Menghapus perubahan sesi ini dan mengembalikan contoh.',
+                    ),
+                    onTap: () async {
+                      if (!await confirm(
+                        sheetContext,
+                        'Reset data demo?',
+                        'Semua karyawan, penilaian, dan pelatihan yang Anda tambahkan akan dihapus.',
+                        action: 'Reset',
+                      )) {
+                        return;
+                      }
+                      try {
+                        await state.resetDemo();
+                        if (sheetContext.mounted && mounted) {
+                          Navigator.pop(sheetContext);
+                          toast(context, 'Data demo dikembalikan.');
+                        }
+                      } catch (error) {
+                        if (sheetContext.mounted) {
+                          toast(sheetContext, error.toString());
+                        }
+                      }
+                    },
+                  ),
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.logout),
+                  title: const Text('Keluar'),
+                  onTap: () async {
+                    Navigator.pop(sheetContext);
+                    try {
+                      await state.logout();
+                    } catch (error) {
+                      if (mounted) toast(context, error.toString());
                     }
-                  } catch (e) {
-                    if (sheetContext.mounted) toast(sheetContext, e.toString());
-                  }
-                },
-              ),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.logout),
-              title: const Text('Keluar'),
-              onTap: () async {
-                Navigator.pop(sheetContext);
-                try {
-                  await state.logout();
-                } catch (e) {
-                  if (mounted) toast(context, e.toString());
-                }
-              },
+                  },
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

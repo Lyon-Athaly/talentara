@@ -225,14 +225,23 @@ class FirestoreHrRepository implements HrRepository {
   /// Source.server memastikan pemeriksaan ini tidak lulus dari cache offline.
   @override
   Future<void> verifyConnection(String uid) => firebaseGuard(() async {
-    await _collection(
-      uid,
-      'employees',
-    ).limit(1).get(const GetOptions(source: Source.server));
-    await _collection(
-      uid,
-      'trainings',
-    ).limit(1).get(const GetOptions(source: Source.server));
+    await Future.wait([
+      _collection(
+        uid,
+        'employees',
+      ).limit(1).get(const GetOptions(source: Source.server)),
+      _collection(
+        uid,
+        'trainings',
+      ).limit(1).get(const GetOptions(source: Source.server)),
+    ]).timeout(
+      const Duration(seconds: 15),
+      onTimeout: () => throw const AppFailure(
+        'Server Firestore tidak merespons dalam 15 detik. Periksa internet, '
+        'Private DNS/VPN, dan project Firebase yang digunakan.',
+        code: 'connection-timeout',
+      ),
+    );
   });
 
   @override
