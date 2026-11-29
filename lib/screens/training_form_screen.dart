@@ -208,12 +208,12 @@ class _TrainingFormScreenState extends State<TrainingFormScreen> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(
-                    labelText: 'Kapasitas peserta',
+                    labelText: 'Kapasitas peserta (1–50)',
                   ),
                   validator: (v) {
                     final n = int.tryParse(v ?? '');
-                    return n == null || n < 1
-                        ? 'Minimal satu peserta'
+                    return n == null || n < 1 || n > 50
+                        ? 'Masukkan kapasitas 1–50 peserta'
                         : n < _participants.length
                         ? 'Kapasitas lebih kecil dari jumlah peserta'
                         : null;
@@ -331,6 +331,7 @@ class _TrainingFormScreenState extends State<TrainingFormScreen> {
       await state.saveTraining(
         Training(
           id: widget.training?.id ?? state.newId('TRN'),
+          revision: widget.training?.revision ?? 0,
           title: _title.text.trim(),
           competency: _competency,
           provider: _provider.text.trim(),

@@ -94,6 +94,22 @@ class _ShellScreenState extends State<ShellScreen> {
         top: false,
         child: Column(
           children: [
+            if (state.isDemo || state.syncError != null || state.fromCache)
+              MaterialBanner(
+                content: Text(
+                  state.isDemo
+                      ? 'Mode demo • data sementara, tanpa koneksi Firebase.'
+                      : state.syncError ?? 'Menampilkan cache. Penyimpanan perubahan memerlukan koneksi server.',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: state.syncError != null
+                        ? state.reload
+                        : () => _profile(state),
+                    child: Text(state.syncError != null ? 'Coba lagi' : 'Info'),
+                  ),
+                ],
+              ),
             Expanded(
               child: Row(
                 children: [
@@ -214,52 +230,78 @@ class _ShellScreenState extends State<ShellScreen> {
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: 8),
-            const Text(
-              'HR Administrator\nhr@talentara.demo',
+            Text(
+              'HR Administrator\n${state.user?.email ?? ''}',
               style: TextStyle(color: AppColors.muted),
             ),
             const SizedBox(height: 20),
-            const Panel(
+            Panel(
               color: AppColors.mint,
               child: Text(
-                'Talentara HR v1.0\nDemo perencanaan pelatihan berbasis TNA. Data bersifat sementara dan akan kembali ke contoh awal setelah aplikasi ditutup atau dimulai ulang.',
+                state.isDemo
+                    ? 'Mode demo: perubahan hanya disimpan selama sesi aplikasi.'
+                    : 'Workspace pribadi akun HR. Perubahan disimpan ke Cloud Firestore. ${state.fromCache ? 'Saat ini menampilkan cache.' : 'Data telah diterima dari server.'}',
               ),
             ),
             const SizedBox(height: 16),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.restart_alt),
-              title: const Text('Reset data demo'),
-              subtitle: const Text(
-                'Menghapus perubahan sesi ini dan mengembalikan contoh.',
-              ),
-              onTap: () async {
-                if (!await confirm(
-                  sheetContext,
-                  'Reset data demo?',
-                  'Semua karyawan, penilaian, dan pelatihan yang Anda tambahkan akan dihapus.',
-                  action: 'Reset',
-                )) {
-                  return;
-                }
-                try {
-                  await state.resetDemo();
-                  if (sheetContext.mounted && mounted) {
-                    Navigator.pop(sheetContext);
-                    toast(context, 'Data demo dikembalikan.');
+            if (!state.isDemo)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.cloud_done_outlined),
+                title: const Text('Periksa koneksi database'),
+                subtitle: const Text('Memeriksa akses langsung ke server.'),
+                onTap: () async {
+                  try {
+                    await state.verifyConnection();
+                    if (sheetContext.mounted)
+                      toast(
+                        sheetContext,
+                        'Koneksi server dan akses baca berhasil.',
+                      );
+                  } catch (e) {
+                    if (sheetContext.mounted) toast(sheetContext, e.toString());
                   }
-                } catch (e) {
-                  if (sheetContext.mounted) toast(sheetContext, e.toString());
-                }
-              },
-            ),
+                },
+              ),
+            if (state.isDemo)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.restart_alt),
+                title: const Text('Reset data demo'),
+                subtitle: const Text(
+                  'Menghapus perubahan sesi ini dan mengembalikan contoh.',
+                ),
+                onTap: () async {
+                  if (!await confirm(
+                    sheetContext,
+                    'Reset data demo?',
+                    'Semua karyawan, penilaian, dan pelatihan yang Anda tambahkan akan dihapus.',
+                    action: 'Reset',
+                  )) {
+                    return;
+                  }
+                  try {
+                    await state.resetDemo();
+                    if (sheetContext.mounted && mounted) {
+                      Navigator.pop(sheetContext);
+                      toast(context, 'Data demo dikembalikan.');
+                    }
+                  } catch (e) {
+                    if (sheetContext.mounted) toast(sheetContext, e.toString());
+                  }
+                },
+              ),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: const Icon(Icons.logout),
               title: const Text('Keluar'),
-              onTap: () {
+              onTap: () async {
                 Navigator.pop(sheetContext);
-                state.logout();
+                try {
+                  await state.logout();
+                } catch (e) {
+                  if (mounted) toast(context, e.toString());
+                }
               },
             ),
           ],

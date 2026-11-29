@@ -161,7 +161,15 @@ class EmployeeDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final e = state.employee(id);
+    final e = state.findEmployee(id);
+    if (e == null)
+      return Scaffold(
+        appBar: AppBar(title: const Text('Profil karyawan')),
+        body: const EmptyState(
+          'Data tidak tersedia',
+          'Kembali ke daftar untuk memuat data terbaru.',
+        ),
+      );
     final trainings = state.trainings
         .where((t) => t.participantIds.contains(id))
         .toList();
@@ -361,6 +369,7 @@ class _EmployeeFormScreenState extends State<EmployeeFormScreen> {
       await state.saveEmployee(
         Employee(
           id: widget.employee?.id ?? state.newId('EMP'),
+          revision: widget.employee?.revision ?? 0,
           name: _name.text.trim(),
           role: _role.text.trim(),
           department: _department,

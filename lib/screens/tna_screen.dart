@@ -243,8 +243,16 @@ class TnaDetailScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    final e = state.employee(employeeId),
-        a = state.employee(employeeId).assessment!;
+    final e = state.findEmployee(employeeId);
+    final a = e?.assessment;
+    if (e == null || a == null)
+      return Scaffold(
+        appBar: AppBar(title: const Text('Hasil analisis TNA')),
+        body: const EmptyState(
+          'Asesmen tidak tersedia',
+          'Kembali ke daftar dan pilih karyawan kembali.',
+        ),
+      );
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hasil analisis TNA'),
@@ -426,6 +434,7 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
   final _objective = TextEditingController(),
       _evidence = TextEditingController();
   String? _employeeId;
+  int _employeeRevision = 0;
   List<SkillRating> _ratings = [];
   bool _initialized = false, _saving = false;
   @override
@@ -442,7 +451,9 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
 
   void _select(String id, AppState state) {
     _employeeId = id;
-    final a = state.employee(id).assessment;
+    final employee = state.employee(id);
+    _employeeRevision = employee.revision;
+    final a = employee.assessment;
     _objective.text = a?.objective ?? '';
     _evidence.text = a?.evidence ?? '';
     _ratings = a == null
@@ -467,7 +478,8 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
-    if (state.employees.isEmpty) {
+    if (state.employees.isEmpty ||
+        state.findEmployee(_employeeId ?? '') == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Asesmen TNA')),
         body: const EmptyState(
@@ -696,6 +708,7 @@ class _AssessmentFormScreenState extends State<AssessmentFormScreen> {
         state
             .employee(_employeeId!)
             .copyWith(
+              revision: _employeeRevision,
               assessment: Assessment(
                 ratings: [..._ratings],
                 objective: _objective.text.trim(),

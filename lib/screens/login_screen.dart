@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../core/formatters.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 
@@ -12,9 +13,21 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final _form = GlobalKey<FormState>();
-  final _email = TextEditingController(text: 'hr@talentara.demo');
-  final _password = TextEditingController(text: 'Demo123!');
-  bool _hide = true;
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  bool _hide = true, _busy = false, _initialized = false;
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      if (AppScope.of(context).isDemo) {
+        _email.text = 'hr@talentara.demo';
+        _password.text = 'Demo123!';
+      }
+    }
+  }
+
   @override
   void dispose() {
     _email.dispose();
@@ -67,6 +80,22 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
                 const SizedBox(height: 32),
+                if (AppScope.of(context).sessionError != null) ...[
+                  Panel(
+                    color: const Color(0xFFFFF4E8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.info_outline, color: AppColors.orange),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(AppScope.of(context).sessionError!),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 Form(
                   key: _form,
                   child: Panel(
@@ -92,12 +121,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           autocorrect: false,
                           textInputAction: TextInputAction.next,
                           decoration: const InputDecoration(
-                            labelText: 'Email demo',
+                            labelText: 'Email',
                             prefixIcon: Icon(Icons.mail_outline),
                           ),
-                          validator: (v) => v?.trim() != 'hr@talentara.demo'
-                              ? 'Gunakan akun demo di bawah.'
-                              : null,
+                          validator: emailValidator,
                         ),
                         const SizedBox(height: 16),
                         TextFormField(
@@ -107,7 +134,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           textInputAction: TextInputAction.done,
                           obscureText: _hide,
                           decoration: InputDecoration(
-                            labelText: 'Kata sandi demo',
+                            labelText: 'Kata sandi',
                             prefixIcon: const Icon(Icons.lock_outline),
                             suffixIcon: IconButton(
                               tooltip: _hide
@@ -121,24 +148,34 @@ class _LoginScreenState extends State<LoginScreen> {
                               ),
                             ),
                           ),
-                          validator: (v) => v != 'Demo123!'
-                              ? 'Kata sandi demo: Demo123!'
-                              : null,
+                          validator: requiredText,
                           onFieldSubmitted: (_) => _login(),
                         ),
+                        if (!AppScope.of(context).isDemo)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: _busy ? null : _resetPassword,
+                              child: const Text('Lupa kata sandi?'),
+                            ),
+                          ),
                         const SizedBox(height: 22),
                         FilledButton.icon(
-                          onPressed: _login,
+                          onPressed: _busy ? null : _login,
                           icon: const Icon(Icons.arrow_forward_rounded),
-                          label: const Text('Masuk ke workspace'),
+                          label: Text(
+                            _busy ? 'Menghubungkan…' : 'Masuk ke workspace',
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
                 const SizedBox(height: 20),
-                const Text(
-                  'Akun demo: hr@talentara.demo / Demo123!\nDemo frontend • data sementara selama aplikasi terbuka.\nGunakan akun demo yang sudah terisi untuk mencoba.',
+                Text(
+                  AppScope.of(context).isDemo
+                      ? 'MODE DEMO\nhr@talentara.demo / Demo123!\nData sementara; tidak terhubung ke Firebase.'
+                      : 'Gunakan akun HR yang telah dibuat oleh administrator.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 12,
@@ -153,7 +190,37 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     ),
   );
-  void _login() {
-    if (_form.currentState!.validate()) AppScope.of(context).login();
+  Future<void> _login() async {
+    if (_busy || !_form.currentState!.validate()) return;
+    final state = AppScope.of(context);
+    setState(() => _busy = true);
+    try {
+      await state.login(_email.text.trim(), _password.text);
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _resetPassword() async {
+    if (emailValidator(_email.text) != null) {
+      toast(context, 'Isi email yang valid terlebih dahulu.');
+      return;
+    }
+    final state = AppScope.of(context);
+    setState(() => _busy = true);
+    try {
+      await state.resetPassword(_email.text.trim());
+      if (mounted)
+        toast(
+          context,
+          'Jika akun tersedia, petunjuk pemulihan akan dikirim ke email tersebut.',
+        );
+    } catch (e) {
+      if (mounted) toast(context, e.toString());
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 }

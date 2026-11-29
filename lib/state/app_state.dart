@@ -1,170 +1,183 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
-import '../data/demo_data.dart';
 import '../data/models.dart';
+import '../domain/app_failure.dart';
+import '../repositories/auth_gateway.dart';
+import '../repositories/hr_repository.dart';
+import '../repositories/demo_hr_repository.dart';
 
-/// State frontend saja. Semua perubahan berlaku selama aplikasi terbuka.
-/// Saat integrasi Firebase dilakukan, hubungkan metode penyimpanan di sini
-/// ke repository Firestore dan ganti login demo dengan Firebase Authentication.
+/// Mengatur sesi, listener, dan state UI. Tidak menyimpan password/token.
 class AppState extends ChangeNotifier {
-  AppState({DateTime? now}) {
-    final date = now ?? DateTime.now();
-    _employees = demoEmployees(date);
-    _trainings = demoTrainings(date);
-  }
-
-  late List<Employee> _employees;
-  late List<Training> _trainings;
-  List<Employee> get employees => List.unmodifiable(_employees);
-  List<Training> get trainings => List.unmodifiable(_trainings);
-  bool signedIn = false;
-  int demoRevision = 0;
-  int _idSequence = 0;
-
-  Future<void> _commit(
-    List<Employee> employees,
-    List<Training> trainings,
-  ) async {
-    _employees = employees;
-    _trainings = trainings;
-    notifyListeners();
-  }
-
-  void login() {
-    signedIn = true;
-    notifyListeners();
-  }
-
-  void logout() {
-    signedIn = false;
-    notifyListeners();
-  }
-
-  String newId(String prefix) =>
-      '$prefix-${DateTime.now().microsecondsSinceEpoch}-${++_idSequence}';
-  Employee employee(String id) => _employees.firstWhere((e) => e.id == id);
-  Training training(String id) => _trainings.firstWhere((t) => t.id == id);
-  Future<void> saveEmployee(Employee value) async {
-    if (value.name.trim().isEmpty ||
-        value.role.trim().isEmpty ||
-        !departments.contains(value.department) ||
-        !RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(value.email)) {
-      throw ArgumentError('Data karyawan belum valid.');
-    }
-    if (_employees.any(
-      (e) =>
-          e.id != value.id &&
-          e.email.toLowerCase() == value.email.toLowerCase(),
-    )) {
-      throw ArgumentError('Email sudah digunakan karyawan lain.');
-    }
-    final assessment = value.assessment;
-    if (assessment != null &&
-        (assessment.ratings.isEmpty ||
-            assessment.objective.trim().isEmpty ||
-            assessment.evidence.trim().isEmpty ||
-            assessment.ratings.map((r) => r.name).toSet().length !=
-                assessment.ratings.length ||
-            assessment.ratings.any(
-              (r) =>
-                  !competencies.contains(r.name) ||
-                  r.current < 1 ||
-                  r.current > 5 ||
-                  r.target < 1 ||
-                  r.target > 5 ||
-                  r.importance < 1 ||
-                  r.importance > 5,
-            ))) {
-      throw ArgumentError('Lengkapi konteks dan penilaian kompetensi (1–5).');
-    }
-    final list = [..._employees];
-    final index = list.indexWhere((e) => e.id == value.id);
-    if (index < 0) {
-      list.add(value);
-    } else {
-      list[index] = value;
-    }
-    await _commit(list, _trainings);
-  }
-
-  Future<void> saveTraining(Training value) async {
-    if (value.title.trim().isEmpty ||
-        value.provider.trim().isEmpty ||
-        value.location.trim().isEmpty ||
-        value.description.trim().isEmpty ||
-        !competencies.contains(value.competency) ||
-        !['Offline', 'Online', 'Hybrid'].contains(value.mode) ||
-        value.end.isBefore(value.start) ||
-        !value.budget.isFinite ||
-        value.budget < 0 ||
-        value.capacity < 1 ||
-        value.participantIds.length > value.capacity ||
-        value.participantIds.toSet().length != value.participantIds.length ||
-        value.participantIds.any((id) => !_employees.any((e) => e.id == id))) {
-      throw ArgumentError(
-        'Periksa judul, tanggal, anggaran, kapasitas, dan peserta.',
-      );
-    }
-    final list = [..._trainings];
-    final index = list.indexWhere((t) => t.id == value.id);
-    if (index < 0) {
-      list.add(value);
-    } else {
-      list[index] = value;
-    }
-    await _commit(_employees, list);
-  }
-
-  Future<void> advanceTraining(String id) async {
-    final item = training(id);
-    if (item.status == TrainingStatus.completed) return;
-    if (item.participantIds.isEmpty) {
-      throw StateError('Tambahkan minimal satu peserta.');
-    }
-    if (item.status == TrainingStatus.ongoing && !item.canComplete) {
-      throw StateError('Lengkapi kehadiran dan nilai peserta yang hadir.');
-    }
-    await saveTraining(
-      item.copyWith(status: TrainingStatus.values[item.status.index + 1]),
+  AppState({required AuthGateway auth, required HrRepository repository})
+    : _auth = auth,
+      _repository = repository {
+    _authSubscription = _auth.authStateChanges().listen(
+      (user) {
+        unawaited(_setUser(user));
+      },
+      onError: (Object error) {
+        authReady = true;
+        sessionError = 'Sesi tidak dapat dibaca. Coba masuk kembali.';
+        _notify();
+      },
     );
   }
+  final AuthGateway _auth;
+  final HrRepository _repository;
+  late final StreamSubscription<AppUser?> _authSubscription;
+  StreamSubscription<DataPage<Employee>>? _employeeSubscription;
+  StreamSubscription<DataPage<Training>>? _trainingSubscription;
+  List<Employee> _employees = [];
+  List<Training> _trainings = [];
+  AppUser? _user;
+  bool _employeesLoaded = false, _trainingsLoaded = false;
+  bool _employeeCache = true, _trainingCache = true;
+  bool _disposed = false;
+  String? _employeeError, _trainingError;
+  int _generation = 0, _idSequence = 0;
+  int demoRevision = 0;
+  bool authReady = false;
+  String? sessionError;
+  DateTime? lastServerSync;
 
+  AppUser? get user => _user;
+  bool get signedIn => _user != null;
+  bool get isDemo => _auth.isDemo;
+  bool get isLoading => signedIn && (!_employeesLoaded || !_trainingsLoaded);
+  bool get fromCache => !isDemo && (_employeeCache || _trainingCache);
+  String? get syncError => _employeeError ?? _trainingError;
+  List<Employee> get employees => List.unmodifiable(_employees);
+  List<Training> get trainings => List.unmodifiable(_trainings);
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _setUser(AppUser? user, {bool force = false}) async {
+    if (_disposed) return;
+    if (!force && authReady && user?.uid == _user?.uid) return;
+    final generation = ++_generation;
+    _user = user;
+    authReady = true;
+    sessionError = null;
+    _employees = [];
+    _trainings = [];
+    _employeeError = _trainingError = null;
+    _employeesLoaded = _trainingsLoaded = false;
+    _employeeCache = _trainingCache = true;
+    lastServerSync = null;
+    _notify();
+    final oldEmployees = _employeeSubscription;
+    final oldTrainings = _trainingSubscription;
+    _employeeSubscription = null;
+    _trainingSubscription = null;
+    await oldEmployees?.cancel();
+    await oldTrainings?.cancel();
+    if (_disposed || generation != _generation || user == null) return;
+    final uid = user.uid;
+    _employeeSubscription = _repository
+        .watchEmployees(uid)
+        .listen(
+          (page) {
+            if (_disposed || generation != _generation) return;
+            _employees = List.unmodifiable(page.items);
+            _employeesLoaded = true;
+            _employeeCache = page.fromCache;
+            _employeeError = null;
+            if (!page.fromCache && !isDemo) lastServerSync = DateTime.now();
+            _notify();
+          },
+          onError: (Object error) {
+            if (_disposed || generation != _generation) return;
+            _employeeError = error is AppFailure
+                ? error.message
+                : 'Data karyawan belum dapat dimuat.';
+            _notify();
+          },
+        );
+    _trainingSubscription = _repository
+        .watchTrainings(uid)
+        .listen(
+          (page) {
+            if (_disposed || generation != _generation) return;
+            _trainings = List.unmodifiable(page.items);
+            _trainingsLoaded = true;
+            _trainingCache = page.fromCache;
+            _trainingError = null;
+            if (!page.fromCache && !isDemo) lastServerSync = DateTime.now();
+            _notify();
+          },
+          onError: (Object error) {
+            if (_disposed || generation != _generation) return;
+            _trainingError = error is AppFailure
+                ? error.message
+                : 'Data pelatihan belum dapat dimuat.';
+            _notify();
+          },
+        );
+  }
+
+  String get _uid {
+    final user = _user;
+    if (user == null) throw const AppFailure('Silakan masuk terlebih dahulu.');
+    return user.uid;
+  }
+
+  Future<void> login(String email, String password) =>
+      _auth.signIn(email, password);
+  Future<void> logout() => _auth.signOut();
+  Future<void> resetPassword(String email) => _auth.resetPassword(email);
+  Future<void> reload() => _setUser(_user, force: true);
+  Future<void> verifyConnection() => _repository.verifyConnection(_uid);
+  String newId(String prefix) =>
+      '$prefix-${DateTime.now().microsecondsSinceEpoch}-${++_idSequence}';
+  Employee? findEmployee(String id) {
+    for (final e in _employees) {
+      if (e.id == id) return e;
+    }
+    return null;
+  }
+
+  Employee employee(String id) =>
+      findEmployee(id) ??
+      (throw const AppFailure('Karyawan tidak ditemukan. Kembali ke daftar.'));
+  Training training(String id) => _trainings.firstWhere(
+    (t) => t.id == id,
+    orElse: () => throw const AppFailure('Pelatihan tidak ditemukan.'),
+  );
+
+  Future<void> saveEmployee(Employee value) =>
+      _repository.saveEmployee(_uid, value);
+  Future<void> saveTraining(Training value) =>
+      _repository.saveTrainingDraft(_uid, value);
+  Future<void> advanceTraining(String id, {int? expectedRevision}) =>
+      _repository.advanceTraining(
+        _uid,
+        id,
+        expectedRevision ?? training(id).revision,
+      );
   Future<void> saveResult(
     String trainingId,
     String employeeId,
-    LearningResult result,
-  ) async {
-    final item = training(trainingId);
-    if (item.status != TrainingStatus.ongoing ||
-        !item.participantIds.contains(employeeId)) {
-      throw StateError(
-        'Evaluasi hanya dapat diisi saat pelatihan berlangsung.',
-      );
-    }
-    if (!result.complete ||
-        (result.attended &&
-            [
-              result.before!,
-              result.after!,
-            ].any((v) => !v.isFinite || v < 0 || v > 100))) {
-      throw ArgumentError('Nilai harus antara 0 dan 100.');
-    }
-    await saveTraining(
-      item.copyWith(results: {...item.results, employeeId: result}),
-    );
-  }
-
-  Future<void> deleteDraft(String id) async {
-    if (training(id).status != TrainingStatus.draft) {
-      throw StateError('Hanya draf yang dapat dihapus.');
-    }
-    await _commit(_employees, _trainings.where((t) => t.id != id).toList());
-  }
-
+    LearningResult result, {
+    int? expectedRevision,
+  }) => _repository.saveResult(
+    _uid,
+    trainingId,
+    employeeId,
+    result,
+    expectedRevision ?? training(trainingId).revision,
+  );
+  Future<void> deleteDraft(String id, {int? expectedRevision}) => _repository
+      .deleteDraft(_uid, id, expectedRevision ?? training(id).revision);
   Future<void> resetDemo() async {
+    final repo = _repository;
+    if (!isDemo || repo is! DemoHrRepository) {
+      throw const AppFailure('Reset data hanya tersedia pada mode demo.');
+    }
     demoRevision++;
-    final now = DateTime.now();
-    await _commit(demoEmployees(now), demoTrainings(now));
+    await repo.resetDemo(_uid);
   }
 
   List<Employee> get assessed =>
@@ -183,6 +196,22 @@ class AppState extends ChangeNotifier {
     return values.isEmpty
         ? null
         : values.fold<double>(0, (v, r) => v + r.improvement!) / values.length;
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    unawaited(_close());
+    super.dispose();
+  }
+
+  Future<void> _close() async {
+    await _authSubscription.cancel();
+    await _employeeSubscription?.cancel();
+    await _trainingSubscription?.cancel();
+    await _auth.dispose();
+    await _repository.dispose();
   }
 }
 

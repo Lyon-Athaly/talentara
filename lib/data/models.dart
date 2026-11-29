@@ -93,7 +93,7 @@ class Assessment {
         .toList(),
     objective: j['objective'],
     evidence: j['evidence'],
-    date: DateTime.parse(j['date']),
+    date: modelDate(j['date']),
   );
 }
 
@@ -105,9 +105,11 @@ class Employee {
     required this.department,
     required this.email,
     this.assessment,
+    this.revision = 0,
   });
   final String id, name, role, department, email;
   final Assessment? assessment;
+  final int revision;
   String get initials => name
       .trim()
       .split(RegExp(r'\s+'))
@@ -121,6 +123,7 @@ class Employee {
     String? department,
     String? email,
     Assessment? assessment,
+    int? revision,
   }) => Employee(
     id: id,
     name: name ?? this.name,
@@ -128,6 +131,7 @@ class Employee {
     department: department ?? this.department,
     email: email ?? this.email,
     assessment: assessment ?? this.assessment,
+    revision: revision ?? this.revision,
   );
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -136,6 +140,7 @@ class Employee {
     'department': department,
     'email': email,
     'assessment': assessment?.toJson(),
+    'revision': revision,
   };
   factory Employee.fromJson(Map<String, dynamic> j) => Employee(
     id: j['id'],
@@ -143,6 +148,7 @@ class Employee {
     role: j['role'],
     department: j['department'],
     email: j['email'],
+    revision: (j['revision'] as num?)?.toInt() ?? 0,
     assessment: j['assessment'] == null
         ? null
         : Assessment.fromJson(Map<String, dynamic>.from(j['assessment'])),
@@ -193,12 +199,13 @@ class Training {
     required this.capacity,
     required this.participantIds,
     this.status = TrainingStatus.draft,
+    this.revision = 0,
     Map<String, LearningResult>? results,
   }) : results = results ?? {};
   final String id, title, competency, provider, location, mode, description;
   final DateTime start, end;
   final double budget;
-  final int capacity;
+  final int capacity, revision;
   final List<String> participantIds;
   final TrainingStatus status;
   final Map<String, LearningResult> results;
@@ -207,6 +214,7 @@ class Training {
       participantIds.every((id) => results[id]?.complete ?? false);
   Training copyWith({
     TrainingStatus? status,
+    int? revision,
     Map<String, LearningResult>? results,
   }) => Training(
     id: id,
@@ -222,6 +230,7 @@ class Training {
     capacity: capacity,
     participantIds: participantIds,
     status: status ?? this.status,
+    revision: revision ?? this.revision,
     results: results ?? this.results,
   );
   Map<String, dynamic> toJson() => {
@@ -238,6 +247,7 @@ class Training {
     'capacity': capacity,
     'participantIds': participantIds,
     'status': status.name,
+    'revision': revision,
     'results': results.map((k, v) => MapEntry(k, v.toJson())),
   };
   factory Training.fromJson(Map<String, dynamic> j) => Training(
@@ -248,15 +258,23 @@ class Training {
     location: j['location'],
     mode: j['mode'],
     description: j['description'],
-    start: DateTime.parse(j['start']),
-    end: DateTime.parse(j['end']),
+    start: modelDate(j['start']),
+    end: modelDate(j['end']),
     budget: (j['budget'] as num).toDouble(),
     capacity: j['capacity'],
     participantIds: List<String>.from(j['participantIds']),
     status: TrainingStatus.values.byName(j['status']),
+    revision: (j['revision'] as num?)?.toInt() ?? 0,
     results: (j['results'] as Map<String, dynamic>).map(
       (k, v) =>
           MapEntry(k, LearningResult.fromJson(Map<String, dynamic>.from(v))),
     ),
   );
+}
+
+/// Model tidak bergantung pada Firebase; adapter mengubah Timestamp ke DateTime.
+DateTime modelDate(Object? value) {
+  if (value is DateTime) return value;
+  if (value is String) return DateTime.parse(value);
+  throw const FormatException('Format tanggal tidak didukung.');
 }

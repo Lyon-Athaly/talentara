@@ -196,10 +196,12 @@ class DashboardScreen extends StatelessWidget {
             ],
           ),
         ),
-        const Padding(
-          padding: EdgeInsets.only(top: 24),
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
           child: Text(
-            'WORKSPACE DEMO  /  Semua nama dan data adalah contoh.',
+            state.isDemo
+                ? 'WORKSPACE DEMO  /  Semua nama dan data adalah contoh.'
+                : 'Pengembangan karyawan • workspace HR Anda',
             style: TextStyle(
               color: AppColors.muted,
               fontSize: 10,

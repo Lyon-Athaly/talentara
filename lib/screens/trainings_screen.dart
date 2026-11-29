@@ -380,7 +380,13 @@ class _TrainingDetailScreenState extends State<TrainingDetailScreen> {
               'Edit draf untuk memilih peserta sebelum menjadwalkan.',
             ),
           ...t.participantIds.map((id) {
-            final e = state.employee(id), r = t.results[id];
+            final e = state.findEmployee(id), r = t.results[id];
+            if (e == null)
+              return const ListTile(
+                leading: Icon(Icons.person_off_outlined),
+                title: Text('Karyawan tidak tersedia'),
+                subtitle: Text('Periksa data peserta pada database.'),
+              );
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(
@@ -508,7 +514,7 @@ class _TrainingDetailScreenState extends State<TrainingDetailScreen> {
     if (!mounted) return;
     setState(() => _busy = true);
     try {
-      await state.advanceTraining(t.id);
+      await state.advanceTraining(t.id, expectedRevision: t.revision);
       if (mounted) toast(context, 'Status pelatihan diperbarui.');
     } catch (e) {
       if (mounted) toast(context, e.toString());
@@ -521,7 +527,7 @@ class _TrainingDetailScreenState extends State<TrainingDetailScreen> {
     if (!await confirm(
       context,
       'Hapus draf?',
-      'Draf ${t.title} akan dihapus dari sesi demo ini.',
+      'Draf ${t.title} akan dihapus dari workspace Anda.',
       action: 'Hapus',
     )) {
       return;
@@ -529,7 +535,7 @@ class _TrainingDetailScreenState extends State<TrainingDetailScreen> {
     if (!mounted) return;
     setState(() => _busy = true);
     try {
-      await state.deleteDraft(t.id);
+      await state.deleteDraft(t.id, expectedRevision: t.revision);
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (mounted) toast(context, e.toString());
@@ -554,14 +560,15 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
   final _form = GlobalKey<FormState>();
   final _before = TextEditingController(), _after = TextEditingController();
   bool _attended = true, _saving = false, _initialized = false;
+  int _expectedRevision = 0;
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (!_initialized) {
       _initialized = true;
-      final r = AppScope.of(context)
-          .training(widget.trainingId)
-          .results[widget.employeeId];
+      final training = AppScope.of(context).training(widget.trainingId);
+      _expectedRevision = training.revision;
+      final r = training.results[widget.employeeId];
       _attended = r?.attended ?? true;
       _before.text = r?.before?.toString() ?? '';
       _after.text = r?.after?.toString() ?? '';
@@ -667,6 +674,7 @@ class _EvaluationScreenState extends State<EvaluationScreen> {
           before: _attended ? double.parse(_before.text) : null,
           after: _attended ? double.parse(_after.text) : null,
         ),
+        expectedRevision: _expectedRevision,
       );
       if (mounted) {
         toast(context, 'Evaluasi tersimpan.');

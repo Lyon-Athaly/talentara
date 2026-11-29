@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function text(value, maximum) { return value is string && value.size() > 0 && value.size() <= maximum; }
+    function skill(name) { return name in ['Analisis Data','Komunikasi','Kepemimpinan','Manajemen Proyek','Literasi Digital','Pelayanan Pelanggan']; }
+    function rating(r) {
+      return r is map && r.keys().hasOnly(['name','current','target','importance'])
+          && r.keys().hasAll(['name','current','target','importance']) && skill(r.name)
+          && r.current is int && r.current >= 1 && r.current <= 5
+          && r.target is int && r.target >= 1 && r.target <= 5
+          && r.importance is int && r.importance >= 1 && r.importance <= 5;
+    }
+    function assessment(a) {
+      return a == null || (a is map && a.keys().hasOnly(['ratings','objective','evidence','date'])
+          && a.keys().hasAll(['ratings','objective','evidence','date'])
+          && text(a.objective,3000) && text(a.evidence,5000) && a.date is timestamp
+          && a.ratings is list && a.ratings.size() >= 1 && a.ratings.size() <= 6
+          && rating(a.ratings[0]) && (a.ratings.size() < 2 || rating(a.ratings[1]))
+          && (a.ratings.size() < 3 || rating(a.ratings[2]))
+          && (a.ratings.size() < 4 || rating(a.ratings[3]))
+          && (a.ratings.size() < 5 || rating(a.ratings[4]))
+          && (a.ratings.size() < 6 || rating(a.ratings[5])));
+    }
+    function employee(d, id) {
+      return d.keys().hasOnly(['id','name','role','department','email','emailKey','assessment','revision','createdAt','updatedAt'])
+          && d.keys().hasAll(['id','name','role','department','email','emailKey','assessment','revision','createdAt','updatedAt'])
+          && d.id == id && text(d.name,120) && text(d.role,120)
+          && d.department in ['Engineering','Human Resources','Marketing','Operations','Finance']
+          && text(d.email,254) && !d.email.matches('.*[/].*')
+          && d.email.matches('^[^ @]+@[^ @]+[.][^ @]+$')
+          && d.emailKey == d.email.lower() && assessment(d.assessment)
+          && d.revision is int && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function result(r) {
+      return r is map && r.keys().hasOnly(['attended','before','after'])
+          && r.keys().hasAll(['attended','before','after']) && r.attended is bool
+          && ((r.attended == false && r.before == null && r.after == null)
+              || (r.attended == true && r.before is number && r.after is number
+                  && r.before >= 0 && r.before <= 100 && r.after >= 0 && r.after <= 100));
+    }
+    function training(d, id) {
+      return d.keys().hasOnly(['id','title','competency','provider','location','mode','description','start','end','budget','capacity','participantIds','status','results','revision','lastEvaluatedEmployeeId','createdAt','updatedAt'])
+          && d.keys().hasAll(['id','title','competency','provider','location','mode','description','start','end','budget','capacity','participantIds','status','results','revision','lastEvaluatedEmployeeId','createdAt','updatedAt'])
+          && d.id == id && text(d.title,200) && skill(d.competency)
+          && text(d.provider,200) && text(d.location,500) && text(d.description,5000)
+          && d.mode in ['Offline','Online','Hybrid']
+          && d.start is timestamp && d.end is timestamp && d.end >= d.start
+          && d.budget is number && d.budget >= 0 && d.budget <= 1000000000000
+          && d.capacity is int && d.capacity >= 1 && d.capacity <= 50
+          && d.participantIds is list && d.participantIds.size() <= d.capacity
+          && d.participantIds.toSet().size() == d.participantIds.size()
+          && d.status in ['draft','scheduled','ongoing','completed']
+          && d.results is map && d.results.keys().hasOnly(d.participantIds)
+          && (d.lastEvaluatedEmployeeId == null || d.lastEvaluatedEmployeeId is string)
+          && d.revision is int && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+    function transition(before, after) {
+      let changed = after.diff(before).affectedKeys();
+      let statusOnly = changed.hasOnly(['status','revision','updatedAt']);
+      let person = after.lastEvaluatedEmployeeId;
+      return (before.status == 'draft' && after.status == 'draft'
+                && after.results.size() == 0 && person == null)
+          || (before.status == 'draft' && after.status == 'scheduled'
+                && statusOnly && after.participantIds.size() > 0)
+          || (before.status == 'scheduled' && after.status == 'ongoing' && statusOnly)
+          || (before.status == 'ongoing' && after.status == 'ongoing'
+                && changed.hasOnly(['results','revision','updatedAt','lastEvaluatedEmployeeId'])
+                && person is string && person in after.participantIds
+                && after.results.diff(before.results).affectedKeys().hasOnly([person])
+                && result(after.results[person]))
+          || (before.status == 'ongoing' && after.status == 'completed' && statusOnly
+                && after.participantIds.size() > 0
+                && after.results.keys().hasAll(after.participantIds));
+    }
+
+    match /workspaces/{uid}/employees/{id} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && employee(request.resource.data, id)
+          && request.resource.data.revision == 1 && request.resource.data.createdAt == request.time
+          && getAfter(/databases/$(database)/documents/workspaces/$(uid)/employeeEmails/$(request.resource.data.emailKey)).data.employeeId == id;
+      allow update: if owner(uid) && employee(request.resource.data, id)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.revision == resource.data.revision + 1
+          && getAfter(/databases/$(database)/documents/workspaces/$(uid)/employeeEmails/$(request.resource.data.emailKey)).data.employeeId == id
+          && (request.resource.data.emailKey == resource.data.emailKey
+              || !existsAfter(/databases/$(database)/documents/workspaces/$(uid)/employeeEmails/$(resource.data.emailKey)));
+      // Penghapusan karyawan tidak disediakan agar riwayat peserta tetap utuh.
+      allow delete: if false;
+    }
+    match /workspaces/{uid}/employeeEmails/{email} {
+      allow read: if owner(uid);
+      allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['employeeId'])
+          && request.resource.data.employeeId is string
+          && getAfter(/databases/$(database)/documents/workspaces/$(uid)/employees/$(request.resource.data.employeeId)).data.emailKey == email
+          && (!exists(/databases/$(database)/documents/workspaces/$(uid)/employeeEmails/$(email))
+              || resource.data.employeeId == request.resource.data.employeeId);
+      allow delete: if owner(uid)
+          && getAfter(/databases/$(database)/documents/workspaces/$(uid)/employees/$(resource.data.employeeId)).data.emailKey != email;
+    }
+    match /workspaces/{uid}/trainings/{id} {
+      allow read: if owner(uid);
+      allow create: if owner(uid) && training(request.resource.data, id)
+          && request.resource.data.status == 'draft' && request.resource.data.results.size() == 0
+          && request.resource.data.lastEvaluatedEmployeeId == null
+          && request.resource.data.revision == 1 && request.resource.data.createdAt == request.time;
+      allow update: if owner(uid) && training(request.resource.data, id)
+          && request.resource.data.revision == resource.data.revision + 1
+          && request.resource.data.createdAt == resource.data.createdAt
+          && transition(resource.data, request.resource.data);
+      allow delete: if owner(uid) && resource.data.status == 'draft';
+    }
+    match /{document=**} { allow read, write: if false; }
+  }
+}

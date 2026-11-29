@@ -190,7 +190,7 @@ class ReportsScreen extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: () async {
               final summary =
-                  'LAPORAN TALENTARA HR\nTanggal: ${dateLabel(DateTime.now())}\nKaryawan: ${state.employees.length}\nSudah dinilai: ${state.assessed.length}\nPrioritas tinggi: ${state.highPriority.length}\nProgram selesai: $finished/${state.trainings.length}\nAnggaran rencana: ${currency(state.totalBudget)}\nKehadiran pelatihan selesai: ${attendance == null ? 'belum tersedia' : '${(attendance * 100).toStringAsFixed(0)}%'}\nRata-rata perubahan nilai: ${gain == null ? 'belum tersedia' : '${numberLabel(gain)} poin'}\n\nKebutuhan kompetensi:\n${needs.map((n) => '${n.name}: ${n.count} karyawan').join('\n')}\n\nData demo sesi ini. Anggaran belum menunjukkan realisasi; selisih nilai bukan ukuran dampak kerja.';
+                  'LAPORAN TALENTARA HR\nTanggal: ${dateLabel(DateTime.now())}\nKaryawan: ${state.employees.length}\nSudah dinilai: ${state.assessed.length}\nPrioritas tinggi: ${state.highPriority.length}\nProgram selesai: $finished/${state.trainings.length}\nAnggaran rencana: ${currency(state.totalBudget)}\nKehadiran pelatihan selesai: ${attendance == null ? 'belum tersedia' : '${(attendance * 100).toStringAsFixed(0)}%'}\nRata-rata perubahan nilai: ${gain == null ? 'belum tersedia' : '${numberLabel(gain)} poin'}\n\nKebutuhan kompetensi:\n${needs.map((n) => '${n.name}: ${n.count} karyawan').join('\n')}\n\n${state.isDemo ? 'Data demo sesi ini.' : 'Ringkasan data workspace HR.'} Anggaran belum menunjukkan realisasi; selisih nilai bukan ukuran dampak kerja.';
               try {
                 await Clipboard.setData(ClipboardData(text: summary));
                 if (context.mounted) {

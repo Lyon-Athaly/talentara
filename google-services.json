@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1054765989212",
+    "project_id": "talentara-bdc52",
+    "storage_bucket": "talentara-bdc52.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1054765989212:android:1adb0baa767c67246f5599",
+        "android_client_info": {
+          "package_name": "com.example.talentara"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD7QLCefcskHydsPkZMcJBFtNt6pJ1zLCw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
