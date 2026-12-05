@@ -91,8 +91,9 @@ class FirestoreHrRepository implements HrRepository {
           'updatedAt': FieldValue.serverTimestamp(),
         });
         tx.set(index.doc(newEmail), {'employeeId': value.id});
-        if (oldEmail != null && oldEmail != newEmail)
+        if (oldEmail != null && oldEmail != newEmail) {
           tx.delete(index.doc(oldEmail));
+        }
       },
       maxAttempts: 3,
       timeout: const Duration(seconds: 20),
@@ -180,14 +181,14 @@ class FirestoreHrRepository implements HrRepository {
     await _db.runTransaction(
       (tx) async {
         final snapshot = await tx.get(ref);
-        if (!snapshot.exists)
+        if (!snapshot.exists) {
           throw const AppFailure('Pelatihan tidak ditemukan.');
+        }
         final current = FirestoreCodec.training(snapshot);
         checkRevision(expectedRevision, current.revision);
         final next = transform(current);
         tx.update(ref, {
-          if (evaluatedEmployeeId != null)
-            'lastEvaluatedEmployeeId': evaluatedEmployeeId,
+          'lastEvaluatedEmployeeId': ?evaluatedEmployeeId,
           'status': next.status.name,
           'results': next.results.map(
             (key, value) => MapEntry(key, value.toJson()),
@@ -208,8 +209,9 @@ class FirestoreHrRepository implements HrRepository {
         await _db.runTransaction(
           (tx) async {
             final snapshot = await tx.get(ref);
-            if (!snapshot.exists)
+            if (!snapshot.exists) {
               throw const AppFailure('Draf tidak ditemukan.');
+            }
             final current = FirestoreCodec.training(snapshot);
             checkRevision(expectedRevision, current.revision);
             if (current.status != TrainingStatus.draft) {

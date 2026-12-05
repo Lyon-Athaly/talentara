@@ -1,0 +1,18 @@
+flowchart TB
+  subgraph Android["Aplikasi Android — Flutter"]
+    UI["Halaman dan formulir"] --> STATE["AppState: sesi dan state tampilan"]
+    STATE --> AUTHCLIENT["FirebaseAuthGateway"]
+    STATE --> REPO["FirestoreHrRepository"]
+    STATE --> DOMAIN["Model, validasi, perhitungan TNA"]
+    REPO --> DOMAIN
+  end
+  subgraph Firebase["Layanan Firebase"]
+    AUTHCLIENT --> AUTH["Firebase Authentication"]
+    AUTH -. "Identitas UID pada permintaan SDK" .-> RULES["Firestore Security Rules"]
+    REPO -->|"Transaksi baca/tulis"| RULES
+    RULES --> DB["Cloud Firestore"]
+    DB -->|"Snapshot data dan status cache"| STATE
+  end
+  DB --> EMP["employees: profil dan asesmen terbaru"]
+  DB --> TRN["trainings: peserta, status, evaluasi"]
+  DB --> EMAIL["employeeEmails: indeks email unik"]

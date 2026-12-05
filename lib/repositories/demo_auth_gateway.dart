@@ -26,8 +26,23 @@ class DemoAuthGateway implements AuthGateway {
         'Gunakan akun demo yang tertera pada halaman login.',
       );
     }
-    _user = const AppUser(uid: 'demo_hr', email: 'hr@talentara.demo');
+    _user = const AppUser(
+      uid: 'demo_hr',
+      email: 'hr@talentara.demo',
+      displayName: 'HR Demo',
+      providerIds: ['password'],
+    );
     _changes.add(_user);
+  }
+
+  @override
+  Future<void> signInWithGoogle() async {
+    throw const AppFailure('Login Google tidak digunakan pada mode demo.');
+  }
+
+  @override
+  Future<void> signUp(String name, String email, String password) async {
+    throw const AppFailure('Pendaftaran akun tidak digunakan pada mode demo.');
   }
 
   @override
@@ -40,6 +55,12 @@ class DemoAuthGateway implements AuthGateway {
   Future<void> resetPassword(String email) async {
     throw const AppFailure('Mode demo menggunakan kata sandi Demo123!');
   }
+
+  @override
+  Future<void> sendEmailVerification() async {}
+
+  @override
+  Future<void> refreshUser() async {}
 
   @override
   Future<void> dispose() => _changes.close();

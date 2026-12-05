@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/app.dart';
-import '../lib/repositories/demo_auth_gateway.dart';
-import '../lib/repositories/demo_hr_repository.dart';
-import '../lib/state/app_state.dart';
-import '../lib/screens/employees_screen.dart';
+import 'package:talentara/app.dart';
+import 'package:talentara/repositories/demo_auth_gateway.dart';
+import 'package:talentara/repositories/demo_hr_repository.dart';
+import 'package:talentara/state/app_state.dart';
+import 'package:talentara/screens/employees_screen.dart';
 
 void main() {
   testWidgets(

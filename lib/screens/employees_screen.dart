@@ -162,7 +162,7 @@ class EmployeeDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     final e = state.findEmployee(id);
-    if (e == null)
+    if (e == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Profil karyawan')),
         body: const EmptyState(
@@ -170,6 +170,7 @@ class EmployeeDetailScreen extends StatelessWidget {
           'Kembali ke daftar untuk memuat data terbaru.',
         ),
       );
+    }
     final trainings = state.trainings
         .where((t) => t.participantIds.contains(id))
         .toList();

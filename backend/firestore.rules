@@ -1,7 +1,10 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owner(uid) { return request.auth != null && request.auth.uid == uid; }
+    function signedIn() { return request.auth != null; }
+    function self(uid) { return signedIn() && request.auth.uid == uid; }
+    function verified() { return signedIn() && request.auth.token.email_verified == true; }
+    function owner(uid) { return verified() && request.auth.uid == uid; }
     function text(value, maximum) { return value is string && value.size() > 0 && value.size() <= maximum; }
     function skill(name) { return name in ['Analisis Data','Komunikasi','Kepemimpinan','Manajemen Proyek','Literasi Digital','Pelayanan Pelanggan']; }
     function rating(r) {
@@ -74,6 +77,28 @@ service cloud.firestore {
                 && after.results.keys().hasAll(after.participantIds));
     }
 
+    function userProfile(d, uid) {
+      return d.keys().hasOnly(['uid','email','displayName','photoUrl','providerIds','emailVerified','createdAt','updatedAt'])
+          && d.keys().hasAll(['uid','email','displayName','photoUrl','providerIds','emailVerified','createdAt','updatedAt'])
+          && d.uid == uid && text(d.email,254)
+          && d.email == request.auth.token.email
+          && d.displayName is string && d.displayName.size() <= 120
+          && d.photoUrl is string && d.photoUrl.size() <= 2000
+          && d.providerIds is list && d.providerIds.size() <= 10
+          && d.emailVerified is bool
+          && d.emailVerified == request.auth.token.email_verified
+          && d.createdAt is timestamp && d.updatedAt == request.time;
+    }
+
+    match /users/{uid} {
+      allow read: if self(uid);
+      allow create: if self(uid) && userProfile(request.resource.data, uid)
+          && request.resource.data.createdAt == request.time;
+      allow update: if self(uid) && userProfile(request.resource.data, uid)
+          && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if false;
+    }
+
     match /workspaces/{uid}/employees/{id} {
       allow read: if owner(uid);
       allow create: if owner(uid) && employee(request.resource.data, id)
@@ -111,6 +136,40 @@ service cloud.firestore {
           && transition(resource.data, request.resource.data);
       allow delete: if owner(uid) && resource.data.status == 'draft';
     }
+
+    match /workspaces/{uid}/devices/{deviceId} {
+      allow read: if owner(uid);
+      allow create: if owner(uid)
+          && request.resource.data.keys().hasOnly(['installationId','platform','enabled','createdAt','lastSeenAt'])
+          && request.resource.data.keys().hasAll(['installationId','platform','enabled','createdAt','lastSeenAt'])
+          && text(request.resource.data.installationId,512)
+          && request.resource.data.platform in ['android','ios','macos','web','windows','linux','fuchsia']
+          && request.resource.data.enabled == true
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.lastSeenAt == request.time;
+      allow update: if owner(uid)
+          && request.resource.data.keys().hasOnly(['installationId','platform','enabled','createdAt','lastSeenAt'])
+          && request.resource.data.keys().hasAll(['installationId','platform','enabled','createdAt','lastSeenAt'])
+          && text(request.resource.data.installationId,512)
+          && request.resource.data.platform in ['android','ios','macos','web','windows','linux','fuchsia']
+          && request.resource.data.enabled == true
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.lastSeenAt == request.time;
+      allow delete: if owner(uid);
+    }
+
+    match /workspaces/{uid}/notifications/{notificationId} {
+      allow read: if owner(uid);
+      // Pembuatan dilakukan Cloud Functions/Admin SDK, bukan aplikasi klien.
+      allow create, delete: if false;
+      allow update: if owner(uid)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt'])
+          && request.resource.data.readAt == request.time;
+    }
+
+    // Diproses Firebase Trigger Email Extension. Klien tidak boleh membaca
+    // ataupun membuat email bebas untuk mencegah penyalahgunaan SMTP.
+    match /mail/{mailId} { allow read, write: if false; }
     match /{document=**} { allow read, write: if false; }
   }
 }

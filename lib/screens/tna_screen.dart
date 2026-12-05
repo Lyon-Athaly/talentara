@@ -245,7 +245,7 @@ class TnaDetailScreen extends StatelessWidget {
     final state = AppScope.of(context);
     final e = state.findEmployee(employeeId);
     final a = e?.assessment;
-    if (e == null || a == null)
+    if (e == null || a == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Hasil analisis TNA')),
         body: const EmptyState(
@@ -253,6 +253,7 @@ class TnaDetailScreen extends StatelessWidget {
           'Kembali ke daftar dan pilih karyawan kembali.',
         ),
       );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hasil analisis TNA'),

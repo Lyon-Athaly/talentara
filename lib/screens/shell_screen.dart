@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/formatters.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
+import '../data/notification_models.dart';
 import '../state/app_state.dart';
 import '../widgets/common.dart';
 import 'dashboard_screen.dart';
@@ -66,7 +67,12 @@ class _ShellScreenState extends State<ShellScreen> {
             tooltip: 'Pengingat',
             onPressed: () => _notifications(state),
             icon: Badge(
-              isLabelVisible: state.highPriority.isNotEmpty,
+              isLabelVisible: state.unreadNotifications > 0,
+              label: Text(
+                state.unreadNotifications > 99
+                    ? '99+'
+                    : '${state.unreadNotifications}',
+              ),
               child: const Icon(Icons.notifications_none_rounded),
             ),
           ),
@@ -94,6 +100,26 @@ class _ShellScreenState extends State<ShellScreen> {
         top: false,
         child: Column(
           children: [
+            if (state.foregroundPush != null)
+              MaterialBanner(
+                leading: const Icon(
+                  Icons.notifications_active_outlined,
+                  color: AppColors.teal,
+                ),
+                content: Text(
+                  '${state.foregroundPush!.title}\n${state.foregroundPush!.body}',
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => _notifications(state),
+                    child: const Text('Lihat'),
+                  ),
+                  TextButton(
+                    onPressed: state.clearForegroundPush,
+                    child: const Text('Tutup'),
+                  ),
+                ],
+              ),
             if (state.isDemo || state.syncError != null || state.fromCache)
               MaterialBanner(
                 content: Text(
@@ -159,60 +185,177 @@ class _ShellScreenState extends State<ShellScreen> {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (context) => SafeArea(
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .75,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(24),
-          children: [
-            Text(
-              'Pengingat pengembangan',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 16),
-            ListTile(
-              contentPadding: EdgeInsets.zero,
-              leading: const Icon(Icons.insights, color: AppColors.orange),
-              title: Text(
-                '${state.highPriority.length} karyawan dengan prioritas tinggi',
-              ),
-              subtitle: const Text(
-                'Tinjau hasil TNA untuk menentukan tindak lanjut.',
-              ),
-              onTap: () {
-                Navigator.pop(context);
-                setState(() => _index = 2);
-              },
-            ),
-            ...state.trainings
-                .where(
-                  (t) =>
-                      t.status == TrainingStatus.scheduled ||
-                      t.status == TrainingStatus.ongoing,
-                )
-                .map(
-                  (t) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: const Icon(
-                      Icons.event_outlined,
-                      color: AppColors.teal,
+    builder: (sheetContext) => AnimatedBuilder(
+      animation: state,
+      builder: (sheetContext, _) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * .82,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(24),
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Notifikasi',
+                      style: Theme.of(sheetContext).textTheme.titleLarge,
                     ),
-                    title: Text(t.title),
-                    subtitle: Text('${dateLabel(t.start)} • ${t.status.label}'),
-                    onTap: () {
-                      Navigator.pop(context);
-                      openPage(this.context, TrainingDetailScreen(id: t.id));
-                    },
+                  ),
+                  if (state.unreadNotifications > 0)
+                    TextButton(
+                      onPressed: () async {
+                        try {
+                          await state.markAllNotificationsRead();
+                        } catch (error) {
+                          if (sheetContext.mounted) {
+                            toast(sheetContext, error.toString());
+                          }
+                        }
+                      },
+                      child: const Text('Tandai semua dibaca'),
+                    ),
+                ],
+              ),
+              Text(
+                '${state.unreadNotifications} belum dibaca',
+                style: const TextStyle(color: AppColors.muted, fontSize: 12),
+              ),
+              if (state.notificationError != null) ...[
+                const SizedBox(height: 14),
+                Panel(
+                  color: const Color(0xFFFFF4E8),
+                  child: Text(state.notificationError!),
+                ),
+              ],
+              const SizedBox(height: 12),
+              if (state.notifications.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 20),
+                  child: Text(
+                    'Belum ada notifikasi Firebase pada akun ini.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppColors.muted),
                   ),
                 ),
-          ],
+              ...state.notifications.map(
+                (notification) => Card(
+                  color: notification.isRead ? null : AppColors.mint,
+                  child: ListTile(
+                    leading: Icon(
+                      _notificationIcon(notification.kind),
+                      color: notification.isRead
+                          ? AppColors.muted
+                          : AppColors.teal,
+                    ),
+                    title: Text(
+                      notification.title,
+                      style: TextStyle(
+                        fontWeight: notification.isRead
+                            ? FontWeight.w500
+                            : FontWeight.w700,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${notification.body}\n${dateLabel(notification.createdAt)}',
+                    ),
+                    isThreeLine: true,
+                    onTap: () => _openNotification(
+                      sheetContext,
+                      state,
+                      notification,
+                    ),
+                  ),
+                ),
+              ),
+              const SectionHeading('Pengingat dari data saat ini'),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.insights, color: AppColors.orange),
+                title: Text(
+                  '${state.highPriority.length} karyawan dengan prioritas tinggi',
+                ),
+                subtitle: const Text(
+                  'Tinjau hasil TNA untuk menentukan tindak lanjut.',
+                ),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  setState(() => _index = 2);
+                },
+              ),
+              ...state.trainings
+                  .where(
+                    (training) =>
+                        training.status == TrainingStatus.scheduled ||
+                        training.status == TrainingStatus.ongoing,
+                  )
+                  .map(
+                    (training) => ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: const Icon(
+                        Icons.event_outlined,
+                        color: AppColors.teal,
+                      ),
+                      title: Text(training.title),
+                      subtitle: Text(
+                        '${dateLabel(training.start)} • ${training.status.label}',
+                      ),
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        openPage(
+                          context,
+                          TrainingDetailScreen(id: training.id),
+                        );
+                      },
+                    ),
+                  ),
+            ],
+          ),
         ),
       ),
     ),
   );
+
+  IconData _notificationIcon(NotificationKind kind) => switch (kind) {
+    NotificationKind.account => Icons.verified_user_outlined,
+    NotificationKind.employee => Icons.person_outline,
+    NotificationKind.assessment => Icons.insights_outlined,
+    NotificationKind.training => Icons.school_outlined,
+    NotificationKind.system => Icons.info_outline,
+  };
+
+  Future<void> _openNotification(
+    BuildContext sheetContext,
+    AppState state,
+    AppNotification notification,
+  ) async {
+    if (!notification.isRead) {
+      try {
+        await state.markNotificationRead(notification.id);
+      } catch (error) {
+        if (sheetContext.mounted) toast(sheetContext, error.toString());
+      }
+    }
+    if (!sheetContext.mounted) return;
+    Navigator.pop(sheetContext);
+    if (!mounted) return;
+    if (notification.route == 'employees') {
+      setState(() => _index = 1);
+    } else if (notification.route == 'tna') {
+      setState(() => _index = 2);
+    } else if (notification.route == 'training') {
+      final id = notification.entityId;
+      if (id != null && state.trainings.any((item) => item.id == id)) {
+        await openPage(context, TrainingDetailScreen(id: id));
+      } else {
+        setState(() => _index = 3);
+      }
+    } else if (notification.route == 'reports') {
+      setState(() => _index = 4);
+    }
+  }
 
   void _profile(AppState state) {
     var checkingConnection = false;
@@ -236,8 +379,39 @@ class _ShellScreenState extends State<ShellScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'HR Administrator\n${state.user?.email ?? ''}',
+                  '${state.user?.displayName.isNotEmpty == true ? state.user!.displayName : 'HR Administrator'}\n'
+                  '${state.user?.email ?? ''}',
                   style: TextStyle(color: AppColors.muted),
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Pill(
+                      state.user?.emailVerified == true
+                          ? 'EMAIL TERVERIFIKASI'
+                          : 'EMAIL BELUM TERVERIFIKASI',
+                      color: state.user?.emailVerified == true
+                          ? AppColors.teal
+                          : AppColors.orange,
+                      icon: state.user?.emailVerified == true
+                          ? Icons.verified_outlined
+                          : Icons.warning_amber_outlined,
+                    ),
+                    if (!state.isDemo)
+                      Pill(
+                        'PUSH ${state.notificationPermission.label.toUpperCase()}',
+                        color:
+                            state.notificationPermission ==
+                                    PushPermissionStatus.authorized ||
+                                state.notificationPermission ==
+                                    PushPermissionStatus.provisional
+                            ? AppColors.teal
+                            : AppColors.muted,
+                        icon: Icons.notifications_outlined,
+                      ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 Panel(
@@ -318,6 +492,33 @@ class _ShellScreenState extends State<ShellScreen> {
                         ],
                       ),
                     ),
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.notifications_active_outlined),
+                    title: const Text('Aktifkan notifikasi perangkat'),
+                    subtitle: Text(
+                      'Status saat ini: ${state.notificationPermission.label}',
+                    ),
+                    onTap: () async {
+                      try {
+                        final status = await state.enableNotifications();
+                        if (sheetContext.mounted) {
+                          setSheetState(() {});
+                          toast(
+                            sheetContext,
+                            status == PushPermissionStatus.authorized ||
+                                    status == PushPermissionStatus.provisional
+                                ? 'Notifikasi perangkat berhasil diaktifkan.'
+                                : 'Izin notifikasi belum diberikan.',
+                          );
+                        }
+                      } catch (error) {
+                        if (sheetContext.mounted) {
+                          toast(sheetContext, error.toString());
+                        }
+                      }
+                    },
+                  ),
                 ],
                 if (state.isDemo)
                   ListTile(

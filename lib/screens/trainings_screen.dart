@@ -381,12 +381,13 @@ class _TrainingDetailScreenState extends State<TrainingDetailScreen> {
             ),
           ...t.participantIds.map((id) {
             final e = state.findEmployee(id), r = t.results[id];
-            if (e == null)
+            if (e == null) {
               return const ListTile(
                 leading: Icon(Icons.person_off_outlined),
                 title: Text('Karyawan tidak tersedia'),
                 subtitle: Text('Periksa data peserta pada database.'),
               );
+            }
             return Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: Card(

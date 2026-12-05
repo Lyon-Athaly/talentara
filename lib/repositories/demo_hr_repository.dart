@@ -26,8 +26,9 @@ class DemoHrRepository implements HrRepository {
   final DateTime _now;
   final _workspaces = <String, _Workspace>{};
   _Workspace _workspace(String uid) {
-    if (uid.isEmpty || uid.contains('/'))
+    if (uid.isEmpty || uid.contains('/')) {
       throw const AppFailure('Sesi tidak valid.');
+    }
     return _workspaces.putIfAbsent(uid, () => _Workspace(_now, withDemoData));
   }
 

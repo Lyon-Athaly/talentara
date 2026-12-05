@@ -10,6 +10,12 @@ AppFailure firebaseFailure(Object error) {
       'wrong-password' ||
       'user-not-found' => 'Email atau kata sandi tidak sesuai.',
       'invalid-email' => 'Format email tidak valid.',
+      'email-already-in-use' => 'Email tersebut sudah terdaftar.',
+      'weak-password' => 'Kata sandi terlalu lemah. Gunakan minimal 8 karakter.',
+      'requires-recent-login' =>
+        'Silakan keluar dan masuk kembali sebelum melanjutkan.',
+      'account-exists-with-different-credential' =>
+        'Email sudah terdaftar dengan metode login yang berbeda.',
       'user-disabled' => 'Akun ini dinonaktifkan. Hubungi administrator.',
       'too-many-requests' => 'Terlalu banyak percobaan. Tunggu beberapa saat.',
       'network-request-failed' || 'unavailable' || 'deadline-exceeded' =>

@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="940" viewBox="0 0 1400 940" role="img" aria-labelledby="title desc">
+  <title id="title">Arsitektur Mobile HRIS Pelatihan berbasis TNA</title>
+  <desc id="desc">Aplikasi Flutter berkomunikasi dengan Firebase Authentication dan Cloud Firestore melalui gateway, repository, serta security rules.</desc>
+  <defs>
+    <linearGradient id="head" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#163A36"/><stop offset="1" stop-color="#247A68"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="6" flood-color="#163A36" flood-opacity="0.12"/>
+    </filter>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#247A68"/>
+    </marker>
+    <style>
+      .title{font:700 30px Arial,sans-serif;fill:#163A36}.sub{font:400 15px Arial,sans-serif;fill:#647873}
+      .group{fill:#F6F7F3;stroke:#CAD8D2;stroke-width:2}.groupTitle{font:700 18px Arial,sans-serif;fill:#163A36}
+      .box{fill:white;stroke:#DDE7E1;stroke-width:2;filter:url(#shadow)}.green{fill:#E8F2ED;stroke:#9FC7B9}.yellow{fill:#F2F7DF;stroke:#CADB8C}
+      .firebase{fill:#FFF4D7;stroke:#F0C96A}.label{font:700 16px Arial,sans-serif;fill:#163A36}.small{font:400 13px Arial,sans-serif;fill:#5E706B}
+      .arrow{stroke:#247A68;stroke-width:2.5;fill:none;marker-end:url(#arrow)}.dash{stroke-dasharray:8 7}
+    </style>
+  </defs>
+  <rect width="1400" height="940" fill="#FFFFFF"/>
+  <rect x="0" y="0" width="1400" height="112" fill="url(#head)"/>
+  <text x="70" y="51" style="font:700 30px Arial,sans-serif;fill:white">Arsitektur Mobile HRIS Pelatihan berbasis TNA</text>
+  <text x="70" y="81" style="font:400 15px Arial,sans-serif;fill:#D9E8E1">Flutter Android • Firebase Authentication • Cloud Firestore • Security Rules</text>
+
+  <rect class="group" x="55" y="145" rx="24" width="820" height="720"/>
+  <text class="groupTitle" x="85" y="185">APLIKASI ANDROID — FLUTTER</text>
+
+  <rect class="box green" x="100" y="225" rx="18" width="300" height="112"/>
+  <text class="label" x="250" y="265" text-anchor="middle">Presentation Layer</text>
+  <text class="small" x="250" y="291" text-anchor="middle">Login • Beranda • Karyawan • TNA</text>
+  <text class="small" x="250" y="312" text-anchor="middle">Pelatihan • Kalender • Laporan</text>
+
+  <rect class="box" x="530" y="225" rx="18" width="300" height="112"/>
+  <text class="label" x="680" y="265" text-anchor="middle">AppState</text>
+  <text class="small" x="680" y="291" text-anchor="middle">Sesi • listener • loading/error/cache</text>
+  <text class="small" x="680" y="312" text-anchor="middle">Membersihkan data saat logout</text>
+  <path class="arrow" d="M400 281 H515"/>
+
+  <rect class="box yellow" x="100" y="405" rx="18" width="300" height="128"/>
+  <text class="label" x="250" y="445" text-anchor="middle">Domain Layer</text>
+  <text class="small" x="250" y="472" text-anchor="middle">Model • validasi • revision conflict</text>
+  <text class="small" x="250" y="495" text-anchor="middle">Gap dan skor TNA • status pelatihan</text>
+  <text class="small" x="250" y="516" text-anchor="middle">Tidak bergantung pada Firebase</text>
+
+  <rect class="box" x="530" y="405" rx="18" width="300" height="128"/>
+  <text class="label" x="680" y="445" text-anchor="middle">Repository &amp; Gateway</text>
+  <text class="small" x="680" y="472" text-anchor="middle">FirebaseAuthGateway</text>
+  <text class="small" x="680" y="495" text-anchor="middle">FirestoreHrRepository</text>
+  <text class="small" x="680" y="516" text-anchor="middle">FirestoreCodec</text>
+  <path class="arrow" d="M680 337 V390"/>
+  <path class="arrow" d="M530 469 H415"/>
+
+  <rect class="box" x="100" y="610" rx="18" width="730" height="175"/>
+  <text class="label" x="465" y="650" text-anchor="middle">Kontrak data dan mode pengujian</text>
+  <text class="small" x="465" y="679" text-anchor="middle">AuthGateway + HrRepository menjadi batas antara UI/domain dan layanan eksternal.</text>
+  <text class="small" x="465" y="705" text-anchor="middle">main.dart memakai Firebase; main_demo.dart memakai implementasi in-memory.</text>
+  <text class="small" x="465" y="731" text-anchor="middle">Mode demo tidak dipakai sebagai bukti koneksi atau persistensi cloud.</text>
+  <text class="small" x="465" y="757" text-anchor="middle">Transaksi membandingkan revision agar formulir lama tidak menimpa data baru.</text>
+  <path class="arrow dash" d="M250 533 V595"/>
+  <path class="arrow dash" d="M680 533 V595"/>
+
+  <rect class="group" x="930" y="145" rx="24" width="415" height="720"/>
+  <text class="groupTitle" x="960" y="185">FIREBASE BACKEND-AS-A-SERVICE</text>
+
+  <rect class="box firebase" x="975" y="225" rx="18" width="325" height="112"/>
+  <text class="label" x="1137" y="265" text-anchor="middle">Firebase Authentication</text>
+  <text class="small" x="1137" y="292" text-anchor="middle">Email/password • UID • session stream</text>
+  <text class="small" x="1137" y="313" text-anchor="middle">Pemulihan kata sandi</text>
+
+  <rect class="box firebase" x="975" y="405" rx="18" width="325" height="128"/>
+  <text class="label" x="1137" y="445" text-anchor="middle">Firestore Security Rules</text>
+  <text class="small" x="1137" y="472" text-anchor="middle">Isolasi workspaces/{uid}</text>
+  <text class="small" x="1137" y="495" text-anchor="middle">Validasi field • status • nilai</text>
+  <text class="small" x="1137" y="516" text-anchor="middle">Default deny</text>
+
+  <rect class="box firebase" x="975" y="610" rx="18" width="325" height="175"/>
+  <text class="label" x="1137" y="650" text-anchor="middle">Cloud Firestore</text>
+  <text class="small" x="1137" y="681" text-anchor="middle">employees</text>
+  <text class="small" x="1137" y="705" text-anchor="middle">employeeEmails (indeks unik)</text>
+  <text class="small" x="1137" y="729" text-anchor="middle">trainings + results</text>
+  <text class="small" x="1137" y="753" text-anchor="middle">Snapshot real-time + cache metadata</text>
+
+  <path class="arrow" d="M830 262 H960"/>
+  <text class="small" x="895" y="247" text-anchor="middle">auth</text>
+  <path class="arrow" d="M830 468 H960"/>
+  <text class="small" x="895" y="453" text-anchor="middle">CRUD / transaction</text>
+  <path class="arrow dash" d="M1137 337 V390"/>
+  <text class="small" x="1150" y="370">UID</text>
+  <path class="arrow" d="M1137 533 V595"/>
+  <text class="small" x="1150" y="571">authorize</text>
+  <path class="arrow dash" d="M975 735 C900 735 900 575 830 575"/>
+  <text class="small" x="897" y="760" text-anchor="middle">snapshot + cache status</text>
+
+  <text class="small" x="70" y="910">Workspace pribadi per UID • semua write penting memakai transaksi server • konfigurasi Firebase dipasok pemilik proyek</text>
+</svg>

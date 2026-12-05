@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 
-import '../lib/data/models.dart';
-import '../lib/domain/app_failure.dart';
-import '../lib/repositories/demo_hr_repository.dart';
+import 'package:talentara/data/models.dart';
+import 'package:talentara/domain/app_failure.dart';
+import 'package:talentara/repositories/demo_hr_repository.dart';
 
 Employee person({String id = 'E1', String email = 'person@example.com'}) =>
     Employee(

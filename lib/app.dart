@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'core/theme.dart';
+import 'screens/email_verification_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/shell_screen.dart';
 import 'state/app_state.dart';
@@ -29,7 +30,10 @@ class _MyAppState extends State<MyApp> {
         final state = widget.state;
         return MaterialApp(
           // Menghapus route detail/form beserta datanya saat UID berganti/logout.
-          key: ValueKey(state.user?.uid ?? 'signed-out'),
+          key: ValueKey(
+            '${state.user?.uid ?? 'signed-out'}:'
+            '${state.user?.emailVerified ?? false}',
+          ),
           title: 'Talentara HR',
           debugShowCheckedModeBanner: false,
           theme: buildTheme(),
@@ -40,6 +44,8 @@ class _MyAppState extends State<MyApp> {
               ? const _LoadingPage(message: 'Memulihkan sesi…')
               : !state.signedIn
               ? const LoginScreen()
+              : state.requiresEmailVerification
+              ? const EmailVerificationScreen()
               : state.isLoading
               ? state.syncError == null
                     ? const _LoadingPage(message: 'Memuat data pengembangan…')
@@ -94,9 +100,10 @@ class _LoadError extends StatelessWidget {
                   try {
                     await state.logout();
                   } catch (e) {
-                    if (context.mounted)
+                    if (context.mounted) {
                       ScaffoldMessenger.of(context)
                           .showSnackBar(SnackBar(content: Text('$e')));
+                    }
                   }
                 },
                 child: const Text('Keluar'),

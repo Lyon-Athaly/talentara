@@ -3,13 +3,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 
-import '../lib/backend/firebase_bootstrap.dart';
-import '../lib/backend/firestore_hr_repository.dart';
-import '../lib/backend/firestore_codec.dart';
-import '../lib/data/models.dart';
+import 'package:talentara/backend/firebase_bootstrap.dart';
+import 'package:talentara/backend/firestore_hr_repository.dart';
+import 'package:talentara/backend/firestore_codec.dart';
+import 'package:talentara/data/models.dart';
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -32,7 +32,7 @@ void main() {
     Future<void> scenario(String label, Future<void> Function() action) async {
       await action();
       passed++;
-      print('LULUS $passed/10: $label');
+      debugPrint('LULUS $passed/10: $label');
     }
 
     late String uid;
@@ -187,8 +187,8 @@ void main() {
         );
       });
     } finally {
-      print('HASIL FIREBASE NYATA: $passed/10. Rekaman uji: $prefix');
-      print(
+      debugPrint('HASIL FIREBASE NYATA: $passed/10. Rekaman uji: $prefix');
+      debugPrint(
         'Hapus rekaman UJI_ melalui Console setelah bukti pengujian diperiksa.',
       );
       await auth.signOut();
